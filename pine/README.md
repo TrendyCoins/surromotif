@@ -9,3 +9,6 @@ On TradingView (open source, published 2026-11-21):
 
 Both are generated from `export/mri_model_pb.json` by `python -m mri.pine_pb [--production]`; do not edit by hand.
 `legacy/` — the indicators of the earlier models F3_g and NT3_PRV_ch48.
+
+Improvements found on the website model F1 and not yet in the indicator's model —
+[`docs/pine_improvements.md`](../docs/pine_improvements.md) (in Russian).
