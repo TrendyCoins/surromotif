@@ -52,7 +52,7 @@ and as the colors of the price bars on [trendycoins.com](https://trendycoins.com
 | `export/` | the models as JSON: weights, rules, constants |
 | `tests/` | pytest and the golden files (bar-by-bar values on BTCUSDT 5M, 15M, 30M and 1H) |
 | `scripts/` | checks against research code, parity with TradingView, Colab exports |
-| `docs/` | progress, rules of the checks, Pine limits, MRI model improvements found but not yet adopted, check results (in Russian) |
+| `docs/` | progress, rules of the checks, Pine limits, what was tested in the MRI model and what was found but not yet adopted, check results (in Russian) |
 | `research/` | research scripts as they ran in Colab (their Drive paths and Colab links are private): data, training, surrogate tests; SMC there is the SuMo classifier, not Smart Money Concepts |
 | `artifacts/` | weights, scores and data slices for the checks (the indicator does not need them) |
 
