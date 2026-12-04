@@ -42,6 +42,13 @@ and as the colors of the price bars on [trendycoins.com](https://trendycoins.com
   (autocorrelation, variance ratios) see nothing; at price levels, at trend reversals and in divergences with price it
   gives no edge.
 
+## In development: Fairway Bands
+
+A second open indicator on the same compact model: bands around the price, drawn from a neural-network forecast of how
+wide the price corridor of the next 24 and 12 bars will be. It forecasts the range, not the side. Nothing is trained
+yet: the research script is `research/sumo_pred_bands.py`, and the design, with the rules written before the runs, is in
+[`docs/fairway_bands.md`](docs/fairway_bands.md) (in Russian).
+
 ## Map
 
 | folder | what is there |
@@ -52,7 +59,7 @@ and as the colors of the price bars on [trendycoins.com](https://trendycoins.com
 | `export/` | the models as JSON: weights, rules, constants |
 | `tests/` | pytest and the golden files (bar-by-bar values on BTCUSDT 5M, 15M, 30M and 1H) |
 | `scripts/` | checks against research code, parity with TradingView, Colab exports |
-| `docs/` | progress, rules of the checks, Pine limits, what was tested in the MRI model and what was found but not yet adopted, check results (in Russian) |
+| `docs/` | progress, rules of the checks, Pine limits, what was tested in the MRI model and what was found but not yet adopted, the design of Fairway Bands, check results (in Russian) |
 | `research/` | research scripts as they ran in Colab (their Drive paths and Colab links are private): data, training, surrogate tests; SMC there is the SuMo classifier, not Smart Money Concepts |
 | `artifacts/` | weights, scores and data slices for the checks (the indicator does not need them) |
 
