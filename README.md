@@ -45,9 +45,11 @@ and as the colors of the price bars on [trendycoins.com](https://trendycoins.com
 ## In development: Fairway Bands
 
 A second open indicator on the same compact model: bands around the price, drawn from a neural-network forecast of how
-wide the price corridor of the next 24 and 12 bars will be. It forecasts the range, not the side. Nothing is trained
-yet: the research script is `research/sumo_pred_bands.py`, and the design, with the rules written before the runs, is in
-[`docs/fairway_bands.md`](docs/fairway_bands.md) (in Russian).
+wide the price corridor of the next 24 bars will be. It forecasts the range, not the side. The model is chosen and
+trained, for 5-minute charts; the Pine script is next. Research scripts: `research/sumo_pred_bands.py` (choice of the
+model), `research/sumo_pred_bandstf.py` (one model for all timeframes — not confirmed) and
+`research/sumo_pred_bandsprod.py` (final weights, retrained on all data). The design, with the rules written before the
+runs, is in [`docs/fairway_bands.md`](docs/fairway_bands.md) (in Russian).
 
 ## Map
 
