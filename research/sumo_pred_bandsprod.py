@@ -68,13 +68,14 @@ VAL — те же, что в файле баз отбора, и ни одно о
 расписания и lr взяты из прогонов отбора, а они VAL не видели; кривая R² VAL refit по проверкам печатается, но ни на что не
 влияет.
 
-СТЕНД (MODE 'stand', CPU, 20–30 минут): синтетика SuMo_Pred_Train, три «монеты», настоящие код обучения и код отбора. Правило
-(Р) — на построенных историях (снижения lr, короткий прогон, испорченный lr, чужая лучшая проверка) и на настоящих прогонах
-отбора стенда (со снижениями lr); цикл обучения этого файла с постоянным lr = цикл отбора без остановки
-(sumo_pred_bands.run_bands, fixed) бит в бит — веса и прогнозы; lr по проверкам — из расписания и меняет обучение; окна обучения
+СТЕНД (MODE 'stand'; с видеокартой — минуты, на CPU — 20–30 минут): синтетика SuMo_Pred_Train, три «монеты», настоящие код
+обучения и код отбора. Правило (Р) — на построенных историях (снижения lr, короткий прогон, испорченный lr, чужая лучшая
+проверка) и на настоящих прогонах отбора стенда (со снижениями lr); цикл обучения этого файла с постоянным lr = цикл отбора без
+остановки (sumo_pred_bands.run_bands, fixed) бит в бит — веса и прогнозы; lr по проверкам — из расписания и меняет обучение
+(эти две сверки «бит в бит» — на CPU и при видеокарте: на ней обучение бит в бит не повторяется даже само с собой); окна обучения
 refit и prod — против счёта в лоб (части, монеты, старт истории, порог обрезки по подвыборке, общий конец, накладка свежих
 данных); prod без продвинутого общего конца — ошибка; пропуск посчитанного и пересчёт при других данных; ΔR², SE и R линии —
-те же числа, что у кода отбора (pair_delta, r_ratio); правила (П1)–(П3) и итог — по обе стороны порогов, факт на общих окнах
+те же числа, что у кода отбора (pair_delta, pair_R); правила (П1)–(П3) и итог — по обе стороны порогов, факт на общих окнах
 — бит в бит; сводка: итог prod, итог «веса отбора» и «вердикта нет» (пакет прежней сводки уходит в stale); нецелая пара файлов
 в сводку не идёт; сеть, собранная из пакета, повторяет прогнозы прогона; бюджет весов настоящей конфигурации.
 
@@ -102,6 +103,7 @@ import glob
 import shutil
 import hashlib
 import tempfile
+import contextlib
 import traceback
 import importlib.util
 import numpy as np
@@ -167,7 +169,30 @@ def load_bands(path):
 B = load_bands(BANDS_PY)
 smc, pred, DEVICE = B.smc, B.pred, B.DEVICE
 
-FILE_VER = 1                     # версия файла и прогонов: прогон другой версии считается заново
+
+@contextlib.contextmanager
+def on_device(dev):
+    """На время блока — считать на устройстве dev: DEVICE у модуля обучения, кода F1, кода отбора и этого файла (функции всех
+       четырёх берут его при каждом вызове). Данные, сети и генераторы, созданные в блоке, — на dev; созданные до блока остаются,
+       где были, — в блок их не передавать. Нужно стенду: на видеокарте обучение бит в бит не повторяется (параллельные сложения
+       идут в разном порядке — например, в обратном проходе свёрток cuDNN), поэтому сверки «бит в бит» идут на CPU и при
+       видеокарте."""
+    global DEVICE
+    mods = (smc, pred, B)
+    keep_m, keep = [m_.DEVICE for m_ in mods], DEVICE
+    dev = torch.device(dev)
+    try:
+        for m_ in mods:
+            m_.DEVICE = dev
+        DEVICE = dev
+        yield dev
+    finally:
+        for m_, d_ in zip(mods, keep_m):
+            m_.DEVICE = d_
+        DEVICE = keep
+
+
+FILE_VER = 1                    # версия файла и прогонов: прогон другой версии считается заново
 EVAL_EVERY = 4                   # мониторинг на каждой проверке: каждое EVAL_EVERY-е окно панели (на обучение не влияет)
 DATA_KINDS = ('series', 'prices', 'range', 'bars')       # файлы монеты для цены 'multi_g' и истории в барах
 RULES = {
@@ -1061,6 +1086,11 @@ def _ok(v):
     return "—" if v is None else ("✅" if v else "❌")
 
 
+def _signed(x):
+    """Порог со знаком и типографским минусом: −0.005, +1."""
+    return f"{x:+g}".replace('-', '−')
+
+
 def summary():
     """Сводка: правила (П1)–(П3), итог, пакет боевых весов, справочное. Возвращает словарь итогов (его пишет sum_<время>.json)."""
     _ARR.clear()
@@ -1084,7 +1114,7 @@ def summary():
     p2 = v_p2(sp['ratio'][0], sp['ratio'][2])
     print(f"\n══ (П1) refit − отбор, R² VAL панели ({B.T_MAIN}): " + (
         f"Δ = {sp['d']:+.4f} ± {sp['se']:.4f} (пар {sp['n']}) → нижняя граница {sp['d'] - RULES['ni_k'] * sp['se']:+.4f} "
-        f">= −{RULES['ni_margin']:g}: {_ok(p1)}" if sp['n'] else "нет пар"))
+        f">= {_signed(-RULES['ni_margin'])}: {_ok(p1)}" if sp['n'] else "нет пар"))
     for s, x in sp['per'].items():
         print(f"   сид {s}: Δ {x['d']:+.4f} ± {x['se']:.4f} | R линии refit {x['Ra']:.3f}, отбор {x['Rb']:.3f}")
     print(f"══ (П2) R линии на VAL, refit / отбор: " + (
@@ -1340,47 +1370,62 @@ def mode_stand():
               abs(x_['d'] - d_b[0]) < 1e-12 and abs(x_['se'] - d_b[1]) < 1e-12 and abs(x_['Ra'] - r_b[0]) < 1e-12
               and abs(x_['Rb'] - r_b[1]) < 1e-12)
 
-        print("\n3) цикл обучения этого файла = цикл отбора без остановки (run_bands, fixed) бит в бит")
+        # разделы 3–4 — сверки «бит в бит»: на CPU и при видеокарте (на ней обучение бит в бит не повторяется даже само с собой —
+        # сверка проверяла бы видеокарту, а не код); обучение на видеокарте проверяют разделы 2 и 6
+        dev0 = DEVICE
+        print("\n3) цикл обучения этого файла = цикл отбора без остановки (run_bands, fixed) бит в бит"
+              + ("" if dev0.type == 'cpu' else f" — на CPU (на {dev0} обучение бит в бит не повторяется: порядок параллельных "
+                                                 f"сложений не фиксирован; данные стенда загружаются второй раз, на CPU)"))
         reg_dir = root + '/reg/'
-        B.bands_dir = lambda: reg_dir
-        try:
-            r_reg = B.run_bands(ctx_r, VARIANT, 'a', over=aux, fixed=True)
-        finally:
-            B.bands_dir = keep_b['bands_dir']
-        with np.load(reg_dir + r_reg['tag'] + '.npz') as x:
-            reg = {k: x[k] for k in x.files}
-        fs = B.fit_set(ctx_r, L)
-        try:
-            m_reg, tr_reg = train_net(ctx_r, 'a', fs, [aux['lr']] * aux['epochs'], over=aux, mon_part='tune')
-            sdk = {k: v_.detach().cpu().numpy() for k, v_ in m_reg.state_dict().items()}
-            w_same = sorted('sd_' + k for k in sdk) == sorted(k for k in reg if k.startswith('sd_')) and all(
-                np.array_equal(v_, reg['sd_' + k]) for k, v_ in sdk.items())
-            p_same, n_p = True, 0
-            for a in ctx_r['assets']:
-                for part in ('tune', 'val'):
-                    e_ = B.eval_windows(ctx_r, a, part, L)
-                    p_ = B.predict(m_reg, e_, tr_reg['mu'], tr_reg['sd'], tr_reg['side'])[:, 0].astype(np.float32)
-                    p_same &= np.array_equal(p_, reg[f"{a}__{part}__cnn"][:, 0])
-                    n_p += len(p_)
-        finally:
-            ctx_r['data'].__dict__.pop('_bands_day_t', None)
-        check(f"веса ({len(sdk)} массивов) и прогнозы ({n_p} окон TUNE / VAL трёх монет) — бит в бит с run_bands(fixed=True) "
-              f"при постоянном lr {aux['lr']:g} и {aux['epochs']} проверках", w_same and p_same)
+        with on_device('cpu'):
+            ctx_c = load('refit')              # данные стенда на CPU; ctx_r остаётся на своём устройстве — для раздела 5
+            try:
+                B.bands_dir = lambda: reg_dir
+                try:
+                    r_reg = B.run_bands(ctx_c, VARIANT, 'a', over=aux, fixed=True)
+                finally:
+                    B.bands_dir = keep_b['bands_dir']
+                with np.load(reg_dir + r_reg['tag'] + '.npz') as x:
+                    reg = {k: x[k] for k in x.files}
+                fs = B.fit_set(ctx_c, L)
+                try:
+                    m_reg, tr_reg = train_net(ctx_c, 'a', fs, [aux['lr']] * aux['epochs'], over=aux, mon_part='tune')
+                    on_cpu = all(p_.device.type == 'cpu' for p_ in m_reg.parameters())
+                    sdk = {k: v_.detach().cpu().numpy() for k, v_ in m_reg.state_dict().items()}
+                    w_same = sorted('sd_' + k for k in sdk) == sorted(k for k in reg if k.startswith('sd_')) and all(
+                        np.array_equal(v_, reg['sd_' + k]) for k, v_ in sdk.items())
+                    p_same, n_p = True, 0
+                    for a in ctx_c['assets']:
+                        for part in ('tune', 'val'):
+                            e_ = B.eval_windows(ctx_c, a, part, L)
+                            p_ = B.predict(m_reg, e_, tr_reg['mu'], tr_reg['sd'], tr_reg['side'])[:, 0].astype(np.float32)
+                            p_same &= np.array_equal(p_, reg[f"{a}__{part}__cnn"][:, 0])
+                            n_p += len(p_)
+                finally:
+                    ctx_c['data'].__dict__.pop('_bands_day_t', None)
+                check(f"веса ({len(sdk)} массивов) и прогнозы ({n_p} окон TUNE / VAL трёх монет) — бит в бит с run_bands(fixed=True) "
+                      f"при постоянном lr {aux['lr']:g} и {aux['epochs']} проверках (обе сети — на CPU)", w_same and p_same and on_cpu)
 
-        print("\n4) lr по проверкам — из расписания и меняет обучение; будущие lr на прошлые проверки не влияют")
-        lrs4 = [2e-3, 1e-3, 1e-3, 5e-4]
-        try:
-            _, tr4 = train_net(ctx_r, 'b', fs, lrs4, over=aux)
-            _, tr4b = train_net(ctx_r, 'b', fs, lrs4[:2], over=aux)
-            _, tr4c = train_net(ctx_r, 'b', fs, [2e-3, 2e-3], over=aux)
-        finally:
-            ctx_r['data'].__dict__.pop('_bands_day_t', None)
-        f4 = ('loss', 'fit', 'val', 'smooth')
-        check(f"lr во время проверок {[h['lr_used'] for h in tr4['hist']]} = расписанию; первые две проверки при расписании из двух — "
-              f"те же бит в бит; с постоянным lr первая проверка та же, вторая — другая (лосс {tr4['hist'][1]['loss']:.5f} против "
-              f"{tr4c['hist'][1]['loss']:.5f})",
-              [h['lr_used'] for h in tr4['hist']] == lrs4 and all(tr4['hist'][k][f] == tr4b['hist'][k][f] for k in range(2) for f in f4)
-              and all(tr4['hist'][0][f] == tr4c['hist'][0][f] for f in f4) and tr4['hist'][1]['loss'] != tr4c['hist'][1]['loss'])
+                print("\n4) lr по проверкам — из расписания и меняет обучение; будущие lr на прошлые проверки не влияют"
+                      + ("" if dev0.type == 'cpu' else " — на CPU, как раздел 3"))
+                lrs4 = [2e-3, 1e-3, 1e-3, 5e-4]
+                try:
+                    _, tr4 = train_net(ctx_c, 'b', fs, lrs4, over=aux)
+                    _, tr4b = train_net(ctx_c, 'b', fs, lrs4[:2], over=aux)
+                    _, tr4c = train_net(ctx_c, 'b', fs, [2e-3, 2e-3], over=aux)
+                finally:
+                    ctx_c['data'].__dict__.pop('_bands_day_t', None)
+                f4 = ('loss', 'fit', 'val', 'smooth')
+                check(f"lr во время проверок {[h['lr_used'] for h in tr4['hist']]} = расписанию; первые две проверки при расписании "
+                      f"из двух — те же бит в бит; с постоянным lr первая проверка та же, вторая — другая (лосс "
+                      f"{tr4['hist'][1]['loss']:.5f} против {tr4c['hist'][1]['loss']:.5f})",
+                      [h['lr_used'] for h in tr4['hist']] == lrs4
+                      and all(tr4['hist'][k][f] == tr4b['hist'][k][f] for k in range(2) for f in f4)
+                      and all(tr4['hist'][0][f] == tr4c['hist'][0][f] for f in f4) and tr4['hist'][1]['loss'] != tr4c['hist'][1]['loss'])
+            finally:
+                drop(ctx_c)
+        check(f"после разделов на CPU устройство снова {dev0} — у модуля обучения, кода F1, кода отбора и этого файла",
+              all(m_.DEVICE == dev0 for m_ in (smc, pred, B)) and DEVICE == dev0)
 
         print("\n5) окна обучения refit и prod — против счёта в лоб")
         data = ctx_r['data']
