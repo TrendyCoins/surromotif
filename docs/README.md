@@ -7,9 +7,9 @@
   noise, what hurts) and improvements found but not yet adopted — in the indicator's model, in the website model F1
   (deferred until its next retraining) and in the volatility head; where each is recorded.
 - `fairway_bands.md` — Fairway Bands, the second indicator (in development): what it shows, the corridor model, its
-  variants and their cost in Pine, how the variant is chosen (rules written before the runs), the final weights
+  variants and their cost in Pine, how the model was chosen (rules written before the runs), the final weights
   (the chosen model retrained on all data, for 5M and for the website's 15M, 30M and 1H models), the multiplier of the
-  hour-of-week table for BTC and ETH, and what comes next.
+  hour-of-week table for BTC and ETH, the code and how to run it, and what comes next.
 - `checks/pb5/` — results of the checks of the current indicator; `checks/f1h/` — of F1 on 1H (package `f1h/`);
   `checks/f1h_tf/` — of the wrapper of the line M on 15M / 30M (stand, regression with the research file);
   `checks/legacy/` — of the earlier models and of session 4.
