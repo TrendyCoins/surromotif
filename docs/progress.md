@@ -44,7 +44,7 @@ Colab в `research/` — в шапке их файлов (записаны до 
 
 Сделано:
 
-- `research/sumo_pred_bands.py` — SuMo_Pred_Bands v5 (файл в репо кладёт Фёдор; 1760 строк, md5 выданного файла `f8612e5b6803b112bfb466f6b28e0da0`):
+- `research/sumo_pred_bands.py` — SuMo_Pred_Bands v5 (файл в репо кладёт Фёдор; 1760 строк, md5 выданного файла `9adeef9ba001816c6f0a0bf07b0a69bc`):
   рецепт на любом из четырёх таймфреймов — own (остановка по TUNE), refit (проверка рецепта на VAL), prod (боевые веса),
   правила (Р) и (П1)–(П3), пакет, множители (К). Заменяет три файла этого репо — SuMo_Pred_Bands v4 (отбор),
   SuMo_Pred_BandsTF и SuMo_Pred_BandsProd — и SuMo_Pred_BandsProdTF, который в репо не попал (вместе около 9 400 строк).
